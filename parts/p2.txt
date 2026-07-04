@@ -1,0 +1,224 @@
+<div id="stage"></div>
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div id="dmg"></div>
+<div id="blackout"></div>
+
+<div id="hud">
+  <div id="objLine"><b>OBJECTIF</b><span id="objText">—</span></div>
+  <div id="sensor"><span>CAPTEUR</span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>
+  <div id="expoWrap"><span>EXPOSITION — L&rsquo;ÉCHO</span><div id="expoBar"><div id="expoFill"></div></div></div>
+  <div id="inv"></div>
+  <div id="lampState">LAMPE [F] : ON</div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="reticle"></div>
+</div>
+
+<div id="touch">
+  <div id="joyZone"></div>
+  <div id="lookZone"></div>
+  <div id="joyBase"></div>
+  <div id="joyStick"></div>
+  <button class="tbtn" id="btnE">E</button>
+  <button class="tbtn" id="btnRun">COURIR</button>
+  <button class="tbtn" id="btnLamp">LAMPE</button>
+  <button class="tbtn" id="btnObj">OBJECTIF</button>
+  <button class="tbtn" id="btnPause">II</button>
+</div>
+
+<div class="screen show" id="ui-menu">
+  <div class="box">
+    <h1 class="title">SIGNAL <em>LOST</em></h1>
+    <div class="subtitle">STATION RELAIS KER-9 — LUNE GLACÉE ERYON-IV<br>Aucune réponse depuis 43 jours. Vous êtes la dernière transmission.</div>
+    <button class="mbtn" id="bNew">&#9656; NOUVELLE PARTIE</button>
+    <button class="mbtn" id="bCont" style="display:none">&#9656; CONTINUER</button>
+    <button class="mbtn" id="bHow">&#9656; COMMANDES</button>
+    <button class="mbtn" id="bCred">&#9656; CRÉDITS</button>
+    <button class="mbtn" id="bAudio">&#9656; AUDIO : ACTIVÉ</button>
+    <div class="foot">UN TECHNICIEN. UNE STATION MORTE. UN SIGNAL QUI N&rsquo;AURAIT JAMAIS DÛ EXISTER.<br>Casque audio recommandé.</div>
+  </div>
+</div>
+
+<div class="screen" id="ui-howto">
+  <div class="box">
+    <h2 class="sect">COMMANDES</h2>
+    <table class="keys">
+      <tr><td>Z / S</td><td>Avancer / Reculer</td></tr>
+      <tr><td>Q / D</td><td>Gauche / Droite</td></tr>
+      <tr><td>SOURIS</td><td>Regarder autour</td></tr>
+      <tr><td>E / CLIC G.</td><td>Interagir</td></tr>
+      <tr><td>SHIFT</td><td>Courir</td></tr>
+      <tr><td>CTRL</td><td>S&rsquo;accroupir (se cacher)</td></tr>
+      <tr><td>F</td><td>Lampe torche</td></tr>
+      <tr><td>TAB</td><td>Objectif &amp; notes</td></tr>
+      <tr><td>ÉCHAP</td><td>Pause</td></tr>
+    </table>
+    <h2 class="sect">MOBILE</h2>
+    <table class="keys">
+      <tr><td>JOYSTICK G.</td><td>Se déplacer</td></tr>
+      <tr><td>GLISSER D.</td><td>Regarder autour</td></tr>
+      <tr><td>BOUTONS</td><td>Interagir, courir, lampe, objectif</td></tr>
+    </table>
+    <div class="foot">CONSEIL DE SURVIE : quand le capteur s&rsquo;affole, accroupissez-vous et coupez votre lampe.
+L&rsquo;Écho suit la lumière et le bruit.</div>
+    <button class="mbtn" id="bHowBack">&#9656; RETOUR</button>
+  </div>
+</div>
+
+<div class="screen" id="ui-credits">
+  <div class="box">
+    <h2 class="sect">CRÉDITS</h2>
+    <div class="credit-line">
+      SIGNAL LOST — expérience d&rsquo;exploration et de tension<br><br>
+      Conception, code, niveau, narration, interface : généré par Fable&nbsp;5 (Anthropic)<br>
+      Rendu 3D : Three.js (MIT) via CDN<br>
+      Audio : synthèse temps réel — Web Audio API, aucun fichier externe<br><br>
+      Toute ressemblance avec une station réellement disparue serait préoccupante.
+    </div>
+    <button class="mbtn" id="bCredBack" style="margin-top:24px">&#9656; RETOUR</button>
+  </div>
+</div>
+
+<div class="screen" id="ui-pause">
+  <div class="box">
+    <h2 class="sect">PAUSE — SYSTÈMES EN VEILLE</h2>
+    <button class="mbtn" id="bResume">&#9656; REPRENDRE</button>
+    <button class="mbtn" id="bSave">&#9656; SAUVEGARDER</button>
+    <button class="mbtn" id="bHow2">&#9656; COMMANDES</button>
+    <button class="mbtn" id="bAudio2">&#9656; AUDIO : ACTIVÉ</button>
+    <button class="mbtn danger" id="bQuit">&#9656; QUITTER VERS LE MENU</button>
+  </div>
+</div>
+
+<div class="screen" id="ui-panel">
+  <div class="box">
+    <div class="panel-tag" id="panel-tag">DOCUMENT</div>
+    <div id="panel-content"></div>
+    <button class="pbtn" id="bPanelClose">FERMER [ÉCHAP]</button>
+  </div>
+</div>
+
+<div class="screen" id="ui-end">
+  <div class="box">
+    <h2 id="end-title">FIN</h2>
+    <div id="end-text"></div>
+    <button class="mbtn" id="bEndMenu">&#9656; MENU PRINCIPAL</button>
+    <button class="mbtn" id="bEndReplay">&#9656; REJOUER</button>
+  </div>
+</div>
+
+<div class="screen" id="ui-nogl">
+  <div class="box" id="nogl">
+    <h2 class="sect">SIGNAL PERDU… POUR DE VRAI</h2>
+    <div class="credit-line" id="noglMsg">Votre navigateur ne parvient pas à initialiser WebGL,
+ou la bibliothèque Three.js n&rsquo;a pas pu être chargée depuis le CDN (connexion requise au premier lancement).<br><br>
+Essayez avec un navigateur récent (Chrome, Edge, Firefox, Safari) et l&rsquo;accélération matérielle activée.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ================================================================
+   SIGNAL LOST — moteur complet en un fichier
+   ================================================================ */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+const SAVE_KEY="signal_lost_save_v1";
+const isTouch=("ontouchstart" in window)||(navigator.maxTouchPoints>0&&matchMedia("(pointer:coarse)").matches);
+
+/* ---------------- état global ---------------- */
+function freshState(){
+  return {
+    mode:"menu", paused:false, overlay:false, ending:0,
+    obj:0, exposure:0, freeze:false, checkpoint:[0,44,0],
+    inv:{fusible:false,modules:[],carteB:false,carteN:false,outil:false,notes:[]},
+    flags:{sasOpen:false,inside:false,genOn:false,code:false,comm:false,aligned:false,secret:false},
+    digits:[false,false,false,false],
+    slots:[null,null,null],
+    rings:[150,40,260], ringT:[40,160,300],
+    taken:{}, doors:{},
+    lamp:true, crouch:false, runHold:false, audio:true
+  };
+}
+let G=freshState();
+
+/* ---------------- audio — synthèse Web Audio ---------------- */
+const Snd={
+  ctx:null,master:null,noiseBuf:null,
+  hum:null,humG:null,wind:null,windG:null,windF:null,rum:null,rumG:null,rumF:null,
+  ready:false,
+  init(){
+    if(this.ready)return;
+    try{
+      const C=new (window.AudioContext||window.webkitAudioContext)();
+      this.ctx=C;
+      this.master=C.createGain();this.master.gain.value=G.audio?0.9:0;this.master.connect(C.destination);
+      const len=C.sampleRate*2, buf=C.createBuffer(1,len,C.sampleRate), d=buf.getChannelData(0);
+      for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+      this.noiseBuf=buf;
+      // bourdonnement électrique
+      this.hum=C.createOscillator();this.hum.type="sawtooth";this.hum.frequency.value=50;
+      const hf=C.createBiquadFilter();hf.type="lowpass";hf.frequency.value=140;
+      this.humG=C.createGain();this.humG.gain.value=0.012;
+      this.hum.connect(hf);hf.connect(this.humG);this.humG.connect(this.master);this.hum.start();
+      // vent extérieur
+      this.wind=C.createBufferSource();this.wind.buffer=buf;this.wind.loop=true;
+      this.windF=C.createBiquadFilter();this.windF.type="bandpass";this.windF.frequency.value=420;this.windF.Q.value=0.6;
+      this.windG=C.createGain();this.windG.gain.value=0;
+      this.wind.connect(this.windF);this.windF.connect(this.windG);this.windG.connect(this.master);this.wind.start();
+      // grondement de l'Écho
+      this.rum=C.createBufferSource();this.rum.buffer=buf;this.rum.loop=true;this.rum.playbackRate.value=0.18;
+      this.rumF=C.createBiquadFilter();this.rumF.type="lowpass";this.rumF.frequency.value=90;
+      this.rumG=C.createGain();this.rumG.gain.value=0;
+      this.rum.connect(this.rumF);this.rumF.connect(this.rumG);this.rumG.connect(this.master);this.rum.start();
+      this.ready=true;
+    }catch(e){/* audio indisponible : le jeu reste jouable */}
+  },
+  setMute(){if(this.master)this.master.gain.value=G.audio?0.9:0;},
+  beep(f,dur,type,vol,when){
+    if(!this.ready||!G.audio)return;
+    const C=this.ctx,t=C.currentTime+(when||0);
+    const o=C.createOscillator(),g=C.createGain();
+    o.type=type||"square";o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.08,t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.12));
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+(dur||0.12)+0.05);
+  },
+  noise(dur,freq,vol,when){
+    if(!this.ready||!G.audio)return;
+    const C=this.ctx,t=C.currentTime+(when||0);
+    const s=C.createBufferSource();s.buffer=this.noiseBuf;
+    const f=C.createBiquadFilter();f.type="bandpass";f.frequency.value=freq;f.Q.value=1.4;
+    const g=C.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.1,t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    s.connect(f);f.connect(g);g.connect(this.master);s.start(t);s.stop(t+dur+0.05);
+  },
+  chime(){this.beep(660,0.1,"sine",0.07);this.beep(990,0.16,"sine",0.07,0.11);},
+  confirm(){this.beep(520,0.08,"square",0.05);this.beep(780,0.1,"square",0.05,0.09);},
+  error(){this.beep(140,0.22,"sawtooth",0.09);},
+  click(){this.beep(900,0.04,"square",0.035);},
+  pickup(){this.beep(440,0.07,"triangle",0.07);this.beep(880,0.09,"triangle",0.06,0.08);},
+  door(){this.noise(0.7,300,0.14);this.beep(70,0.5,"sine",0.06);},
+  spark(){this.noise(0.25,2600,0.16);this.beep(110,0.2,"sawtooth",0.08);},
+  alarmFar(){this.beep(310,0.5,"sine",0.025);this.beep(310,0.5,"sine",0.02,0.9);},
+  whisper(){this.noise(1.4,800,0.05);this.noise(1.1,500,0.05,0.5);},
+  bigPower(){this.beep(50,1.6,"sine",0.16);this.noise(1.4,200,0.12);this.beep(100,1.2,"sine",0.1,0.4);this.chime();},
+  setAmb(outside,echoProx){
+    if(!this.ready)return;
+    const t=this.ctx.currentTime;
+    this.windG.gain.linearRampToValueAtTime(outside?0.16:0.018,t+0.8);
+    this.rumG.gain.linearRampToValueAtTime(echoProx*0.3,t+0.4);
+    this.rumF.frequency.linearRampToValueAtTime(60+echoProx*120,t+0.4);
+    this.humG.gain.linearRampToValueAtTime(outside?0.003:(G.flags.genOn?0.018:0.01),t+0.8);
+  }
+};
+window.addEventListener("pointerdown",()=>{Snd.init();if(Snd.ctx&&Snd.ctx.state==="suspended")Snd.ctx.resume();},{passive:true});
+window.addEventListener("keydown",()=>{Snd.init();if(Snd.ctx&&Snd.ctx.state==="suspended")Snd.ctx.resume();});

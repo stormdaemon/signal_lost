@@ -1,0 +1,521 @@
+
+/* ================================================================
+   OBJECTIFS / HUD / INVENTAIRE
+   ================================================================ */
+const OBJECTIVES=[
+  {t:"Rejoindre la station relais",h:"Suivez les balises lumineuses depuis le pad d’atterrissage jusqu’à l’entrée nord. Ne traînez pas : la tempête approche."},
+  {t:"Alimenter le sas — trouver un fusible",h:"Le panneau extérieur du sas réclame un fusible K-40. Les caisses de maintenance se trouvent autour de la zone d’atterrissage."},
+  {t:"Entrer dans la station",h:"Le sas est alimenté. Cyclez la porte intérieure et entrez. L’éclairage de secours sera votre seul allié."},
+  {t:"Restaurer le générateur principal",h:"Trouvez 3 modules d’énergie (bleu, jaune, rouge) dispersés dans la station, puis insérez-les dans la baie d’amorçage DANS LE BON ORDRE. Le marquage des conduites, dans la salle du générateur, donne la séquence."},
+  {t:"Trouver le code de la salle de contrôle",h:"Quatre chiffres, éparpillés dans les notes et les écrans de la station : dortoirs, infirmerie, serveurs, générateur. Le clavier se trouve à droite de la porte de contrôle."},
+  {t:"Réparer le terminal de communication",h:"Le bus de liaison a été sectionné volontairement. Il vous faut l’outil de réparation — un établi du générateur en garde un."},
+  {t:"Aligner l’antenne extérieure",h:"Depuis la console de la plateforme, amenez les trois anneaux de phase sur leur consigne (écart ≤ 6°). Couvrez-vous, il gèle."},
+  {t:"Envoyer le signal",h:"La porteuse est prête. Ce que vous en ferez n’appartient qu’à vous."}
+];
+function objSuffix(){
+  if(G.obj===3){const c=G.inv.modules.length+G.slots.filter(Boolean).length;return " — modules : "+c+"/3";}
+  if(G.obj===4)return " — fragments : "+G.digits.filter(Boolean).length+"/4";
+  return "";
+}
+function updateObjHUD(){$("objText").textContent=OBJECTIVES[G.obj].t+objSuffix();}
+function setObj(i){
+  if(i<=G.obj)return;
+  G.obj=i;
+  Snd.chime();
+  updateObjHUD();
+  showToast("NOUVEL OBJECTIF — "+OBJECTIVES[i].t);
+  saveGame(true);
+}
+let toastTimer=null;
+function showToast(msg,dur){
+  const t=$("toast");
+  t.textContent=msg;t.style.opacity=1;
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{t.style.opacity=0;},dur||3800);
+}
+function refreshInv(){
+  const inv=$("inv");if(!inv)return;
+  let h="";
+  if(G.inv.fusible)h+='<span class="chip key">FUSIBLE K-40</span>';
+  if(G.inv.carteB)h+='<span class="chip key">CARTE BLEUE</span>';
+  if(G.inv.carteN)h+='<span class="chip key">CARTE NOIRE</span>';
+  if(G.inv.outil)h+='<span class="chip">OUTIL RÉP.</span>';
+  G.inv.modules.forEach(m=>{h+='<span class="chip" style="border-color:'+MODCOL[m]+';color:'+MODCOL[m]+'">MODULE '+m.toUpperCase()+'</span>';});
+  if(G.inv.notes.length)h+='<span class="chip">NOTES ×'+G.inv.notes.length+'</span>';
+  inv.innerHTML=h;
+  if(G.obj===3||G.obj===4)updateObjHUD();
+}
+let objPanelOpen=false;
+function openObjPanel(){
+  objPanelOpen=true;
+  const o=OBJECTIVES[G.obj];
+  let html='<div class="note-paper"><span class="nt">OBJECTIF — '+o.t+objSuffix()+'</span>'+o.h+'</div>';
+  if(G.inv.notes.length)
+    html+='<div style="margin-top:16px;font-size:10px;letter-spacing:.3em;color:#7fd6ff">DOCUMENTS COLLECTÉS</div><ul class="notelist" id="noteList"></ul>';
+  openPanel("JOURNAL DE MISSION",html);
+  const ul=$("noteList");
+  if(ul)G.inv.notes.forEach(id=>{
+    if(!NOTES[id])return;
+    const li=document.createElement("li");
+    li.textContent="▸ "+NOTES[id].t;
+    li.onclick=()=>{objPanelOpen=false;showNote(id);};
+    ul.appendChild(li);
+  });
+}
+
+/* ================================================================
+   SAUVEGARDE
+   ================================================================ */
+function saveGame(silent){
+  if(G.mode==="menu")return;
+  try{
+    const s={obj:G.obj,inv:G.inv,flags:G.flags,digits:G.digits,slots:G.slots,
+      rings:G.rings,taken:G.taken,doors:G.doors,checkpoint:G.checkpoint,
+      pos:[yawObj.position.x,yawObj.position.z,yawObj.rotation.y],
+      exposure:G.exposure,audio:G.audio,lamp:G.lamp};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(s));
+    if(!silent)showToast("Partie sauvegardée.");
+  }catch(e){}
+}
+function readSave(){
+  try{const r=localStorage.getItem(SAVE_KEY);return r?JSON.parse(r):null;}catch(e){return null;}
+}
+function hasSave(){return !!readSave();}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+
+/* ================================================================
+   ENTRÉES — CLAVIER (positions physiques : ZQSD sur AZERTY)
+   ================================================================ */
+const keys={};
+const joy={x:0,y:0};
+function bindInput(){
+  window.addEventListener("keydown",e=>{
+    if(e.code==="Tab"){
+      e.preventDefault();
+      if(G.mode==="play"&&!G.paused&&!G.freeze){
+        if(G.overlay){if(objPanelOpen)closePanel();}
+        else openObjPanel();
+      }
+      return;
+    }
+    keys[e.code]=true;
+    if(e.code==="Escape"){
+      if(G.overlay){closePanel();return;}
+      if(G.mode==="play"&&G.paused)resumeGame();
+      return;
+    }
+    if(G.mode!=="play"||G.paused||G.freeze)return;
+    if(G.overlay)return;
+    if(e.code==="KeyE")doInteract();
+    if(e.code==="KeyF")toggleLamp();
+  });
+  window.addEventListener("keyup",e=>{keys[e.code]=false;});
+  document.addEventListener("pointerlockchange",()=>{
+    const locked=document.pointerLockElement===renderer.domElement;
+    if(!locked&&G.mode==="play"&&!G.paused&&!G.overlay&&!G.freeze&&!isTouch&&!G.ending)pauseGame();
+  });
+  document.addEventListener("mousemove",e=>{
+    if(document.pointerLockElement!==renderer.domElement)return;
+    yawObj.rotation.y-=e.movementX*0.0022;
+    pitchObj.rotation.x=clamp(pitchObj.rotation.x-e.movementY*0.0022,-1.5,1.5);
+  });
+  renderer.domElement.addEventListener("mousedown",e=>{
+    if(G.mode!=="play"||G.paused||G.overlay||G.freeze)return;
+    if(document.pointerLockElement!==renderer.domElement){lockPointer();return;}
+    if(e.button===0)doInteract();
+  });
+}
+function lockPointer(){
+  if(isTouch||G.mode!=="play"||G.paused||G.overlay||G.freeze)return;
+  try{
+    const p=renderer.domElement.requestPointerLock();
+    if(p&&p.catch)p.catch(()=>{});
+  }catch(e){}
+}
+function toggleLamp(){
+  G.lamp=!G.lamp;
+  Snd.click();
+  $("lampState").textContent="LAMPE [F] : "+(G.lamp?"ON":"OFF");
+}
+
+/* ================================================================
+   ENTRÉES — TACTILE
+   ================================================================ */
+function bindTouch(){
+  if(!isTouch)return;
+  const place=(el,x,y,r)=>{el.style.left=(x-r)+"px";el.style.top=(y-r)+"px";};
+  const jz=$("joyZone"),jb=$("joyBase"),js=$("joyStick");
+  let jid=null,ox=0,oy=0;
+  jz.addEventListener("pointerdown",e=>{
+    jid=e.pointerId;ox=e.clientX;oy=e.clientY;
+    jb.style.display=js.style.display="block";
+    place(jb,ox,oy,55);place(js,ox,oy,24);
+    jz.setPointerCapture(jid);
+  });
+  jz.addEventListener("pointermove",e=>{
+    if(e.pointerId!==jid)return;
+    let dx=e.clientX-ox,dy=e.clientY-oy;
+    const d=Math.hypot(dx,dy)||1,m=Math.min(d,46);
+    dx=dx/d*m;dy=dy/d*m;
+    place(js,ox+dx,oy+dy,24);
+    joy.x=dx/46;joy.y=dy/46;
+  });
+  const jend=e=>{if(e.pointerId!==jid)return;jid=null;joy.x=joy.y=0;
+    jb.style.display=js.style.display="none";};
+  jz.addEventListener("pointerup",jend);jz.addEventListener("pointercancel",jend);
+  const lz=$("lookZone");
+  let lid=null,lx=0,ly=0;
+  lz.addEventListener("pointerdown",e=>{lid=e.pointerId;lx=e.clientX;ly=e.clientY;lz.setPointerCapture(lid);});
+  lz.addEventListener("pointermove",e=>{
+    if(e.pointerId!==lid)return;
+    yawObj.rotation.y-=(e.clientX-lx)*0.005;
+    pitchObj.rotation.x=clamp(pitchObj.rotation.x-(e.clientY-ly)*0.005,-1.5,1.5);
+    lx=e.clientX;ly=e.clientY;
+  });
+  const lend=e=>{if(e.pointerId===lid)lid=null;};
+  lz.addEventListener("pointerup",lend);lz.addEventListener("pointercancel",lend);
+  $("btnE").addEventListener("pointerdown",e=>{e.preventDefault();if(G.mode==="play"&&!G.paused&&!G.overlay&&!G.freeze)doInteract();});
+  $("btnRun").addEventListener("pointerdown",e=>{e.preventDefault();G.runHold=!G.runHold;$("btnRun").classList.toggle("tgl",G.runHold);});
+  $("btnLamp").addEventListener("pointerdown",e=>{e.preventDefault();toggleLamp();$("btnLamp").classList.toggle("tgl",!G.lamp);});
+  $("btnObj").addEventListener("pointerdown",e=>{e.preventDefault();
+    if(G.mode!=="play"||G.paused||G.freeze)return;
+    if(G.overlay){if(objPanelOpen)closePanel();}else openObjPanel();});
+  $("btnPause").addEventListener("pointerdown",e=>{e.preventDefault();
+    if(G.mode!=="play"||G.freeze)return;
+    if(G.paused)resumeGame();else if(!G.overlay)pauseGame();});
+}
+
+/* ================================================================
+   JOUEUR — DÉPLACEMENT & COLLISIONS
+   ================================================================ */
+let moving=false,bobT=0,stepT=0;
+function blocked(px,pz){
+  const r=0.42;
+  for(const c of colliders){
+    if(c.door&&c.door.open>0.7)continue;
+    if(px>c.x1-r&&px<c.x2+r&&pz>c.z1-r&&pz<c.z2+r)return true;
+  }
+  return false;
+}
+function isOutside(){return yawObj.position.z>21.8||yawObj.position.z<-45.8;}
+function updatePlayer(dt,t){
+  let mf=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
+  let ms=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
+  G.crouch=!!(keys.ControlLeft||keys.ControlRight);
+  const run=(keys.ShiftLeft||keys.ShiftRight||G.runHold)&&!G.crouch;
+  const len=Math.hypot(mf,ms);
+  moving=len>0.1;
+  if(len>1){mf/=len;ms/=len;}
+  const speed=G.crouch?1.7:(run?5.4:3.1);
+  const a=yawObj.rotation.y;
+  const dx=(-Math.sin(a)*mf+Math.cos(a)*ms)*speed*dt;
+  const dz=(-Math.cos(a)*mf-Math.sin(a)*ms)*speed*dt;
+  const p=yawObj.position;
+  if(!blocked(p.x+dx,p.z))p.x+=dx;
+  if(!blocked(p.x,p.z+dz))p.z+=dz;
+  if(moving){
+    bobT+=dt*speed*2.2;
+    stepT-=dt;
+    if(stepT<=0){
+      Snd.noise(0.07,isOutside()?260:170,run?0.04:0.022);
+      stepT=run?0.32:(G.crouch?0.7:0.48);
+    }
+  }
+  const targetH=(G.crouch?1.05:1.7)+(moving?Math.sin(bobT)*0.045:0);
+  p.y=lerp(p.y,targetH,dt*8);
+  if(G.obj===0&&p.z<30)setObj(1);
+}
+
+/* ================================================================
+   INTERACTIONS
+   ================================================================ */
+const ray=new THREE.Raycaster();
+ray.far=3.4;
+let hoverIt=null;
+function setHover(it){
+  if(it===hoverIt)return;
+  if(hoverIt&&hoverIt.mesh.material&&hoverIt.mesh.material.emissive&&hoverIt._save!==undefined){
+    hoverIt.mesh.material.emissive.setHex(hoverIt._save);
+  }
+  hoverIt=it;
+  if(it&&it.mesh.material&&it.mesh.material.emissive){
+    it._save=it.mesh.material.emissive.getHex();
+    it.mesh.material.emissive.setHex(0x153246);
+  }
+  const pr=$("prompt");
+  if(it){
+    pr.textContent=(isTouch?"TOUCHER":"E")+" — Interagir · "+it.label;
+    pr.style.display="block";
+    $("reticle").classList.add("hot");
+  }else{
+    pr.style.display="none";
+    $("reticle").classList.remove("hot");
+  }
+}
+function updateInteract(){
+  if(G.mode!=="play"||G.paused||G.overlay||G.freeze){setHover(null);return;}
+  ray.setFromCamera({x:0,y:0},camera);
+  const hits=ray.intersectObjects(INTER.map(i=>i.mesh),true);
+  let found=null;
+  for(const h of hits){
+    let o=h.object;
+    while(o&&!(o.userData&&o.userData.it))o=o.parent;
+    if(o&&o.userData.it){
+      if(h.distance<=o.userData.it.r)found=o.userData.it;
+      break;
+    }
+  }
+  setHover(found);
+}
+function doInteract(){
+  if(hoverIt)hoverIt.use();
+}
+
+/* ================================================================
+   L'ÉCHO
+   ================================================================ */
+const ECHO_SPOTS=[[0,10],[0,-5],[0,-24],[-11,8],[10,8],[10,-7],[-10,-7],[0,-38],[-10,-22]];
+const CATCH_MSGS=[
+  "Vous reprenez conscience au dernier point sûr. Quelque chose vous a… traversé. Votre montre retarde de quatre minutes.",
+  "Le noir. Puis le froid. Puis votre propre voix, quelque part devant vous, qui répète votre dernier mot. Vous êtes revenu au point sûr.",
+  "Vous ne vous souvenez pas d’avoir marché jusqu’ici. Sur la buée de votre visière, quelque chose a écrit : « PRESQUE »."
+];
+const E={active:false,timer:24,dur:0,x:0,z:0,prox:0};
+function updateEcho(dt,t){
+  if(G.mode!=="play"||!G.flags.inside||G.ending){
+    E.prox=lerp(E.prox,0,dt*2);
+    Snd.setAmb(isOutside(),E.prox);
+    return;
+  }
+  const px=yawObj.position.x,pz=yawObj.position.z;
+  if(!E.active){
+    E.timer-=dt;
+    G.exposure=clamp(G.exposure-5*dt,0,100);
+    E.prox=lerp(E.prox,0,dt*1.5);
+    if(E.timer<=0){
+      E.active=true;
+      E.dur=12+Math.random()*9;
+      const c=ECHO_SPOTS[Math.floor(Math.random()*ECHO_SPOTS.length)];
+      E.x=c[0];E.z=c[1];
+      Snd.whisper();
+    }
+  }else{
+    E.dur-=dt;
+    const ddx=px-E.x,ddz=pz-E.z,d=Math.hypot(ddx,ddz);
+    const sp=G.flags.genOn?1.6:1.0;
+    if(d>0.4){E.x+=ddx/d*sp*dt;E.z+=ddz/d*sp*dt;}
+    const prox=clamp(1-d/15,0,1);
+    E.prox=lerp(E.prox,prox,dt*3);
+    const hidden=(!G.lamp)&&(G.crouch||(isTouch&&!moving));
+    let rate;
+    if(prox<=0.02)rate=-4;
+    else if(hidden)rate=-9;
+    else rate=4+prox*(G.lamp?24:11)*(moving?1.3:1);
+    G.exposure=clamp(G.exposure+rate*dt,0,100);
+    if(E.dur<=0){
+      E.active=false;
+      E.timer=30+Math.random()*35*(G.flags.genOn?0.7:1);
+    }
+    if(G.exposure>=100){echoCatch();return;}
+  }
+  Snd.setAmb(isOutside(),E.prox);
+}
+function echoCatch(){
+  E.active=false;E.timer=45;E.prox=0;
+  G.exposure=30;
+  G.freeze=true;
+  $("blackout").style.opacity=1;
+  Snd.whisper();Snd.error();
+  setTimeout(()=>{
+    yawObj.position.x=G.checkpoint[0];
+    yawObj.position.z=G.checkpoint[1];
+    yawObj.rotation.y=G.checkpoint[2]||0;
+    pitchObj.rotation.x=0;
+    $("blackout").style.opacity=0;
+    G.freeze=false;
+    showToast(CATCH_MSGS[Math.floor(Math.random()*CATCH_MSGS.length)],6000);
+    saveGame(true);
+  },1700);
+}
+
+/* ================================================================
+   LUMIÈRES, ANNEAUX, EFFETS
+   ================================================================ */
+function updateLights(dt,t){
+  for(const L of lampsL){
+    const ud=L.userData;
+    const base=(G.flags.genOn&&!ud.always)?ud.b1:ud.b0;
+    let f=0.9+0.1*Math.sin(t*7+ud.fl)*Math.sin(t*13.3+ud.fl*1.7);
+    if(!G.flags.genOn&&!ud.always)f*=0.72+0.28*Math.abs(Math.sin(t*2.4+ud.fl));
+    if(E.prox>0.05)f*=1-E.prox*0.75*(0.5+0.5*Math.sin(t*31+ud.fl));
+    L.intensity=base*f;
+    if(ud.fix)ud.fix.material.emissiveIntensity=0.85*f;
+  }
+  lampSpot.intensity=lerp(lampSpot.intensity,G.lamp&&G.mode==="play"?1.7:0,dt*8);
+}
+function updateRings(dt){
+  for(let i=0;i<ringMeshes.length;i++){
+    const rm=ringMeshes[i];
+    const tg=G.rings[i]*Math.PI/180;
+    rm.rotation.z+=(tg-rm.rotation.z)*Math.min(1,dt*4);
+    const dv=Math.abs(angDiff(G.rings[i],G.ringT[i]));
+    rm.material.opacity=G.flags.aligned?0.8:(0.22+Math.max(0,1-dv/180)*0.35);
+  }
+}
+function fx(t){
+  const sh=E.prox*0.05;
+  camera.position.set(
+    (Math.random()-0.5)*sh,
+    (Math.random()-0.5)*sh,
+    0
+  );
+  $("dmg").style.opacity=clamp(E.prox-0.15,0,1)*0.9;
+  const f=E.prox>0.06
+    ?"contrast("+(1+E.prox*0.25).toFixed(3)+") saturate("+(1-E.prox*0.45).toFixed(3)+") hue-rotate("+(-E.prox*16).toFixed(1)+"deg)"
+    :"";
+  if(renderer.domElement.style.filter!==f)renderer.domElement.style.filter=f;
+}
+function updateHUDFrame(){
+  $("expoFill").style.width=G.exposure.toFixed(0)+"%";
+  $("expoFill").style.background=G.exposure>70
+    ?"linear-gradient(90deg,#c03bff,#ff3b30)":"linear-gradient(90deg,#5a3bbf,#c03bff)";
+  const sn=$("sensor");
+  const lvl=E.active?Math.ceil(E.prox*5):0;
+  sn.classList.toggle("on",E.active&&E.prox>0.12);
+  const bars=sn.querySelectorAll(".bars i");
+  for(let i=0;i<bars.length;i++)bars[i].classList.toggle("f",i<lvl);
+}
+
+/* ================================================================
+   MENU / PAUSE / CYCLE DE VIE
+   ================================================================ */
+function hideScreens(){
+  ["ui-menu","ui-howto","ui-credits","ui-pause","ui-panel","ui-end"].forEach(id=>$(id).classList.remove("show"));
+}
+function startGame(fromSave){
+  const s=fromSave?readSave():null;
+  const audio=G.audio;
+  G=freshState();
+  G.audio=audio;
+  if(s){
+    G.obj=s.obj||0;G.inv=s.inv||G.inv;G.flags=s.flags||G.flags;
+    G.digits=s.digits||G.digits;G.slots=s.slots||G.slots;G.rings=s.rings||G.rings;
+    G.taken=s.taken||{};G.doors=s.doors||{};
+    G.checkpoint=s.checkpoint||G.checkpoint;
+    G.exposure=s.exposure||0;
+    if(s.lamp!==undefined)G.lamp=s.lamp;
+  }
+  if(!fromSave)clearSave();
+  buildWorld();
+  yawObj.position.set(s?s.pos[0]:0,1.7,s?s.pos[1]:48);
+  yawObj.rotation.y=s?(s.pos[2]||0):0;
+  pitchObj.rotation.x=0;
+  G.mode="play";
+  E.active=false;E.timer=26;E.prox=0;E.dur=0;
+  hideScreens();
+  $("hud").style.display="block";
+  if(isTouch)$("touch").style.display="block";
+  $("lampState").textContent="LAMPE [F] : "+(G.lamp?"ON":"OFF");
+  updateObjHUD();refreshInv();
+  Snd.init();Snd.setMute();
+  showToast(fromSave?"Reprise de la mission. La station vous attendait.":"Mission : rejoindre la station relais KER-9 et restaurer la liaison.");
+  setTimeout(lockPointer,80);
+}
+function quitToMenu(){
+  if(G.mode==="play"&&!G.ending)saveGame(true);
+  G.mode="menu";G.paused=false;G.overlay=false;G.freeze=false;
+  hideScreens();
+  $("hud").style.display="none";
+  $("touch").style.display="none";
+  $("blackout").style.opacity=0;
+  renderer.domElement.style.filter="";
+  $("ui-menu").classList.add("show");
+  $("bCont").style.display=hasSave()?"block":"none";
+  if(document.pointerLockElement)document.exitPointerLock();
+}
+function pauseGame(){
+  if(G.mode!=="play"||G.overlay||G.freeze)return;
+  G.paused=true;
+  $("ui-pause").classList.add("show");
+  if(document.pointerLockElement)document.exitPointerLock();
+}
+function resumeGame(){
+  G.paused=false;
+  $("ui-pause").classList.remove("show");
+  $("ui-howto").classList.remove("show");
+  lockPointer();
+}
+function menuCam(t){
+  const a=t*0.055;
+  yawObj.position.set(Math.sin(a)*26,7+Math.sin(t*0.13)*1.5,38+Math.cos(a)*15);
+  const dx=0-yawObj.position.x,dz=10-yawObj.position.z;
+  yawObj.rotation.y=Math.atan2(-dx,-dz);
+  pitchObj.rotation.x=-0.16;
+  camera.position.set(0,0,0);
+}
+function audioLabel(){
+  const txt="▸ AUDIO : "+(G.audio?"ACTIVÉ":"COUPÉ");
+  $("bAudio").textContent=txt;$("bAudio2").textContent=txt;
+}
+let howFrom="menu";
+function bindUI(){
+  $("bNew").onclick=()=>{Snd.init();startGame(false);};
+  $("bCont").onclick=()=>{Snd.init();startGame(true);};
+  $("bHow").onclick=()=>{howFrom="menu";$("ui-menu").classList.remove("show");$("ui-howto").classList.add("show");};
+  $("bHow2").onclick=()=>{howFrom="pause";$("ui-pause").classList.remove("show");$("ui-howto").classList.add("show");};
+  $("bHowBack").onclick=()=>{
+    $("ui-howto").classList.remove("show");
+    $(howFrom==="menu"?"ui-menu":"ui-pause").classList.add("show");
+  };
+  $("bCred").onclick=()=>{$("ui-menu").classList.remove("show");$("ui-credits").classList.add("show");};
+  $("bCredBack").onclick=()=>{$("ui-credits").classList.remove("show");$("ui-menu").classList.add("show");};
+  $("bAudio").onclick=$("bAudio2").onclick=()=>{G.audio=!G.audio;Snd.setMute();audioLabel();};
+  $("bResume").onclick=resumeGame;
+  $("bSave").onclick=()=>{saveGame(false);};
+  $("bQuit").onclick=quitToMenu;
+  $("bPanelClose").onclick=()=>{closePanel();};
+  $("bEndMenu").onclick=()=>{clearSave();quitToMenu();};
+  $("bEndReplay").onclick=()=>{clearSave();startGame(false);};
+  audioLabel();
+}
+
+/* ================================================================
+   BOUCLE
+   ================================================================ */
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  if(G.mode==="menu"){
+    menuCam(t);
+  }else if(G.mode==="play"&&!G.paused&&!G.freeze){
+    if(!G.overlay)updatePlayer(dt,t);
+    updateEcho(dt,t);
+    updateInteract();
+  }
+  updateDoors(dt);
+  updateLights(dt,t);
+  updateSnow(dt,t);
+  updateRings(dt);
+  for(const an of ANIM)an.u(dt,t);
+  if(G.mode==="play")fx(t);
+  updateHUDFrame();
+  renderer.render(scene,camera);
+}
+
+/* ================================================================
+   DÉMARRAGE
+   ================================================================ */
+function boot(){
+  initGL();
+  if(!WEBGL_OK)return;
+  bindUI();
+  bindInput();
+  bindTouch();
+  buildWorld();
+  $("bCont").style.display=hasSave()?"block":"none";
+  animate();
+}
+boot();
+</script>
+</body>
+</html>
